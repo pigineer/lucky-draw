@@ -23,10 +23,5 @@
 ### 方法一：直接打開（離線現場使用）
 下載或複製 `index.html`，直接用 Chrome、Edge 或 Safari 打開即可。
 
-### 方法二：GitHub Pages 線上部署
-1. 將 `index.html` 推送至倉庫的 `main` 分支。
-2. 前往倉庫的 **Settings → Pages**。
-3. 在 **Source** 選擇 **Deploy from a branch**，分支選擇 `main` / `/ (root)` 並按 **Save**。
-4. 數分鐘後即可透過 `https://<你的帳號>.github.io/<倉庫名稱>/` 開啟使用。
-
-> **小提示**：由於瀏覽器會限制自動播放音效，建議開場時先按一次畫面上的任意按鈕或 `Space` 以啟用音訊引擎。
+### 方法二：GitHub Pages
+https://pigineer.github.io/lucky-draw/
