@@ -1,253 +1,954 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>5×5 走馬燈幸運大抽獎 (16:9)</title>
+  <title>幸運大抽獎 5×5 (16:9 寬螢幕版)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-dark: #090b14;
-      --panel-bg: rgba(18, 22, 38, 0.88);
-      --gold: #ffd166;
-      --gold-deep: #d49b27;
-      --neon: #38bdf8;
-      --drawn: #1e2436;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
-
-    * {
-      box-sizing: border-box;
-      user-select: none;
-    }
-
+    /* 全局 16:9 單屏零捲動深色奢華背景 */
     html, body {
       margin: 0;
+      padding: 0;
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: radial-gradient(circle at 30% 20%, #1b2242 0%, var(--bg-dark) 68%);
-      color: var(--text);
-      font-family: "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      font-family: 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at 35% 40%, #17203d 0%, #0b1024 52%, #050712 100%);
+      color: #f8fafc;
+      user-select: none;
     }
 
-    #fxCanvas {
+    /* 背景金色氛圍光暈 */
+    .ambient-glow {
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
       pointer-events: none;
-      z-index: 20;
+      z-index: 0;
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(234, 179, 8, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(245, 158, 11, 0.10) 0%, transparent 45%),
+        radial-gradient(circle at 50% 10%, rgba(56, 189, 248, 0.06) 0%, transparent 50%);
     }
 
-    .stage {
+    /* 奢華金色外框容器 */
+    .luxury-panel {
+      background: linear-gradient(155deg, rgba(20, 29, 58, 0.88), rgba(9, 13, 28, 0.94));
+      border: 1.5px solid rgba(250, 204, 21, 0.38);
+      box-shadow:
+        0 0 30px rgba(0, 0, 0, 0.65),
+        inset 0 0 24px rgba(250, 204, 21, 0.05);
+    }
+
+    /* 單一抽獎格子樣式 */
+    .draw-cell {
+      background: linear-gradient(160deg, rgba(30, 41, 78, 0.9), rgba(15, 21, 42, 0.96));
+      border: 1.5px solid rgba(250, 204, 21, 0.32);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background 0.15s ease;
       position: relative;
-      z-index: 10;
-      width: 100%;
-      height: 100%;
-      padding: 18px 24px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 330px;
-      gap: 20px;
-      align-items: center;
+      overflow: hidden;
     }
 
-    .board-wrap {
-      height: 100%;
-      max-height: calc(100vh - 36px);
-      aspect-ratio: 16 / 10;
-      max-width: 100%;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      grid-template-rows: repeat(5, 1fr);
-      gap: 10px;
-      padding: 14px;
-      border-radius: 20px;
-      background: rgba(10, 14, 26, 0.75);
-      border: 2px solid rgba(255, 209, 102, 0.35);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(255, 209, 102, 0.08);
-    }
-
-    .tile {
-      position: relative;
-      border-radius: 14px;
-      background: linear-gradient(155deg, #242d4d, #14192c);
-      border: 1.5px solid rgba(255, 255, 255, 0.14);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-      text-align: center;
-      transition: transform 0.1s ease, box-shadow 0.12s ease, border-color 0.12s ease;
-    }
-
-    .tile .num {
+    .draw-cell::after {
+      content: '';
       position: absolute;
-      top: 6px;
-      left: 9px;
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.45);
-      font-weight: 700;
+      inset: 0;
+      background: linear-gradient(125deg, transparent 35%, rgba(255, 255, 255, 0.06) 50%, transparent 65%);
+      pointer-events: none;
     }
 
-    .tile .name {
-      font-size: clamp(16px, 2.1vw, 30px);
-      font-weight: 800;
-      line-height: 1.15;
-      letter-spacing: 0.02em;
-      word-break: break-word;
-    }
-
-    .tile.active {
+    /* 走馬燈跳動高亮狀態 (霓虹金光) */
+    .draw-cell.active {
+      background: linear-gradient(145deg, #fef08a 0%, #f59e0b 55%, #f43f5e 100%);
+      border-color: #ffffff;
+      color: #0f172a !important;
       transform: scale(1.06);
-      background: linear-gradient(155deg, #fff3b0, #f59e0b);
-      color: #111827;
-      border-color: #ffffff;
-      box-shadow: 0 0 28px rgba(255, 209, 102, 0.95);
-      z-index: 5;
+      z-index: 20;
+      box-shadow:
+        0 0 18px rgba(253, 224, 71, 0.95),
+        0 0 38px rgba(244, 63, 94, 0.8),
+        inset 0 0 12px rgba(255, 255, 255, 0.85);
     }
 
-    .tile.active .num {
-      color: rgba(17, 24, 39, 0.7);
+    .draw-cell.active .cell-no {
+      color: rgba(15, 23, 42, 0.7) !important;
     }
 
-    .tile.winner {
-      transform: scale(1.08);
-      background: linear-gradient(155deg, #fef08a, #fb7185);
+    /* 已中獎狀態（調暗並加勾號徽章，防止重複抽中） */
+    .draw-cell.drawn {
+      background: linear-gradient(160deg, rgba(15, 20, 34, 0.85), rgba(8, 11, 20, 0.95));
+      border-color: rgba(148, 163, 184, 0.18);
+      color: rgba(148, 163, 184, 0.48);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.75);
+    }
+
+    /* 中獎瞬間閃爍脈衝 */
+    .draw-cell.winner-flash {
+      animation: winnerPulse 0.45s ease-in-out infinite alternate;
+      z-index: 30;
+    }
+
+    @keyframes winnerPulse {
+      from {
+        transform: scale(1.06);
+        box-shadow: 0 0 24px #fde047, 0 0 42px #f59e0b;
+      }
+      to {
+        transform: scale(1.11);
+        box-shadow: 0 0 36px #ffffff, 0 0 60px #f43f5e;
+      }
+    }
+
+    /* 金色立體標題 */
+    .title-gold {
+      background: linear-gradient(180deg, #fef9c3 0%, #facc15 48%, #d97706 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 14px rgba(234, 179, 8, 0.45));
+    }
+
+    /* 開始抽獎大按鈕 */
+    .btn-draw {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%);
       color: #0f172a;
-      border-color: #ffffff;
-      box-shadow: 0 0 42px rgba(251, 113, 133, 0.95), 0 0 24px rgba(255, 209, 102, 1);
-      z-index: 6;
+      box-shadow:
+        0 6px 0 #78350f,
+        0 12px 30px rgba(245, 158, 11, 0.48),
+        inset 0 2px 4px rgba(255, 255, 255, 0.8);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
     }
 
-    .tile.drawn {
-      background: var(--drawn);
-      border-color: rgba(148, 163, 184, 0.12);
-      color: rgba(148, 163, 184, 0.35);
-      box-shadow: none;
-      transform: none;
+    .btn-draw:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-2px);
+      box-shadow:
+        0 8px 0 #78350f,
+        0 16px 36px rgba(245, 158, 11, 0.65),
+        inset 0 2px 4px rgba(255, 255, 255, 0.9);
     }
 
-    .tile.drawn::after {
-      content: "已抽";
-      position: absolute;
-      bottom: 6px;
-      right: 8px;
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.8);
-      color: rgba(148, 163, 184, 0.65);
+    .btn-draw:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow:
+        0 2px 0 #78350f,
+        0 6px 14px rgba(245, 158, 11, 0.4);
     }
 
-    .sidebar {
-      height: 100%;
-      max-height: calc(100vh - 36px);
-      background: var(--panel-bg);
-      border: 1.5px solid rgba(255, 209, 102, 0.28);
-      border-radius: 20px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      backdrop-filter: blur(10px);
-    }
-
-    .title {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 900;
-      color: var(--gold);
-      text-align: center;
-    }
-
-    .status-box {
-      background: rgba(9, 11, 20, 0.72);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 14px;
-      padding: 12px;
-      text-align: center;
-      min-height: 86px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .status-label {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .status-winner {
-      font-size: 28px;
-      font-weight: 900;
-      color: var(--gold);
-      margin-top: 2px;
-    }
-
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: 14px;
-      font-weight: 800;
-      color: #0f172a;
-      background: linear-gradient(180deg, #ffe082, var(--gold-deep));
-      transition: transform 0.08s ease, opacity 0.15s ease;
-    }
-
-    button:active {
-      transform: scale(0.97);
-    }
-
-    button:disabled {
-      opacity: 0.45;
+    .btn-draw:disabled {
+      background: linear-gradient(180deg, #475569, #334155);
+      color: #94a3b8;
+      box-shadow: 0 4px 0 #1e293b;
       cursor: not-allowed;
     }
 
-    button.primary {
-      grid-column: 1 / -1;
-      font-size: 18px;
-      padding: 14px;
-      background: linear-gradient(180deg, #fde047, #f97316);
+    /* 彈窗進場動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      75% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
-    button.secondary {
-      background: #27324f;
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+    /* 自訂捲軸（僅用於右側中獎紀錄與編輯框） */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(250, 204, 21, 0.45); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(250, 204, 21, 0.8); }
+  </style>
+</head>
+<body class="relative">
+  <!-- 背景光暈 -->
+  <div class="ambient-glow"></div>
+
+  <!-- 全螢幕煙花與彩帶 Canvas -->
+  <canvas id="fxCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+
+  <!-- 16:9 單屏雙欄主容器 (100vw x 100vh) -->
+  <div class="relative z-10 w-screen h-screen p-3 sm:p-4 lg:p-5 flex gap-3 sm:gap-4 lg:gap-5 box-border">
+
+    <!-- 左欄 (~65% 寬度)：5x5 抽獎大舞台 -->
+    <section class="w-[65%] h-full luxury-panel rounded-3xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
+      <div id="gridContainer" class="grid grid-cols-5 grid-rows-5 gap-2 sm:gap-2.5 lg:gap-3 w-full h-full">
+        <!-- 由 JS 動態生成 25 個抽獎格子 -->
+      </div>
+    </section>
+
+    <!-- 右欄 (~35% 寬度)：控制面板與中獎紀錄 -->
+    <aside class="w-[35%] h-full luxury-panel rounded-3xl p-4 sm:p-5 flex flex-col min-w-0">
+      <!-- 標題區 -->
+      <div class="text-center pb-3 border-b border-yellow-400/20">
+        <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-yellow-400/15 border border-yellow-400/35 text-yellow-300 text-xs font-medium mb-1">
+          <span>✨</span>
+          <span>現場互動・唔重複抽獎</span>
+        </div>
+        <h1 class="text-2xl lg:text-3xl xl:text-4xl font-black tracking-wider title-gold leading-tight">
+          幸運大抽獎 5×5
+        </h1>
+      </div>
+
+      <!-- 狀態與剩餘人數徽章 -->
+      <div class="flex items-center justify-between gap-2 my-3 px-3.5 py-2.5 rounded-2xl bg-slate-900/65 border border-yellow-400/25">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs lg:text-sm text-slate-300 font-medium">剩餘未抽</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span id="remainingCount" class="text-xl lg:text-2xl font-black text-yellow-300">25</span>
+          <span class="text-xs lg:text-sm text-slate-400 font-bold">/ 25</span>
+        </div>
+      </div>
+
+      <!-- 醒目「開始抽獎」大按鈕 -->
+      <button id="spinBtn" type="button" class="btn-draw w-full py-3.5 lg:py-4 rounded-2xl text-xl lg:text-2xl font-black tracking-widest flex items-center justify-center gap-2.5 cursor-pointer mb-3">
+        <span>🎰</span>
+        <span id="spinBtnText">開始抽獎</span>
+      </button>
+
+      <!-- 功能按鈕列 (音效開關、編輯名單、重置抽獎) -->
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <button id="soundToggleBtn" type="button" class="py-2 px-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs lg:text-sm font-medium flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">音效開</span>
+        </button>
+
+        <button id="openEditBtn" type="button" class="py-2 px-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-100 text-xs lg:text-sm font-medium flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer">
+          <span>📝</span>
+          <span>編輯名單</span>
+        </button>
+
+        <button id="openResetBtn" type="button" class="py-2 px-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-100 text-xs lg:text-sm font-medium flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer">
+          <span>🔄</span>
+          <span>重置抽獎</span>
+        </button>
+      </div>
+
+      <!-- 中獎紀錄（可獨立捲動） -->
+      <div class="flex-1 min-h-0 flex flex-col rounded-2xl bg-slate-950/55 border border-yellow-400/20 p-3">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-yellow-400/15">
+          <h2 class="text-sm lg:text-base font-bold text-yellow-300 flex items-center gap-1.5">
+            <span>🏆</span>
+            <span>中獎紀錄</span>
+          </h2>
+          <span id="winnersBadge" class="px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/35 text-yellow-200 text-xs font-bold">
+            0 位
+          </span>
+        </div>
+
+        <div id="winnersList" class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1">
+          <div id="emptyWinnersHint" class="h-full flex flex-col items-center justify-center text-slate-400/70 text-xs lg:text-sm text-center py-6">
+            <span class="text-2xl mb-1.5">🎁</span>
+            <p>仲未有幸運兒誕生</p>
+            <p class="text-[11px] mt-0.5 opacity-80">撳「開始抽獎」或者空白鍵啦！</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 快捷鍵提示頁尾 -->
+      <div class="mt-2.5 pt-2 border-t border-white/10 text-center text-[11px] lg:text-xs text-slate-400 tracking-wide">
+        <kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-yellow-200 font-mono">Space</kbd> 抽獎
+        <span class="mx-1.5 opacity-40">·</span>
+        <kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-yellow-200 font-mono">F</kbd> 全螢幕
+        <span class="mx-1.5 opacity-40">·</span>
+        <kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-yellow-200 font-mono">M</kbd> 靜音
+      </div>
+    </aside>
+  </div>
+
+  <!-- 編輯名單彈窗 -->
+  <div id="editModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="luxury-panel w-full max-w-lg rounded-3xl p-5 sm:p-6 animate-pop flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xl font-bold text-yellow-300 flex items-center gap-2">
+          <span>📝</span>
+          <span>編輯 25 人名單</span>
+        </h3>
+        <button id="closeEditBtn" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-base transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-300 mb-3">
+        每行輸入一個名（自動對應 25 格）。唔夠 25 個會自動補編號，超過就取頭 25 個。
+      </p>
+      <textarea id="namesTextarea" rows="12" class="w-full flex-1 rounded-2xl bg-slate-950/80 border border-yellow-400/35 focus:border-yellow-400 focus:outline-none p-3.5 text-sm text-white leading-relaxed resize-none custom-scroll mb-4"></textarea>
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <button id="shuffleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600/40 hover:bg-indigo-500/55 border border-indigo-400/40 text-xs sm:text-sm font-medium transition cursor-pointer">
+            🔀 打亂順序
+          </button>
+          <button id="defaultNamesBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs sm:text-sm font-medium transition cursor-pointer">
+            恢復預設
+          </button>
+        </div>
+        <button id="saveNamesBtn" type="button" class="px-5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
+          儲存名單
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 得獎恭喜大橫幅彈窗 -->
+  <div id="winnerOverlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 cursor-pointer">
+    <div id="winnerCard" class="w-full max-w-xl rounded-3xl p-7 sm:p-9 text-center animate-pop cursor-default"
+         style="background: linear-gradient(155deg, #1e2956 0%, #0f1633 65%, #070a18 100%); box-shadow: 0 0 0 2px #fde047, 0 0 55px rgba(250, 204, 21, 0.55), 0 0 100px rgba(244, 63, 94, 0.35);">
+      <div class="text-5xl mb-2 animate-bounce">🎉</div>
+      <div id="winnerRoundTag" class="inline-block px-4 py-1 rounded-full bg-yellow-400/20 border border-yellow-300/45 text-yellow-200 text-xs sm:text-sm font-bold tracking-wider mb-3">
+        第 1 位得獎者
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-black text-yellow-300 tracking-widest mb-3">
+        恭喜中獎！
+      </h2>
+      <div id="winnerNameText" class="my-4 py-5 px-6 rounded-2xl bg-gradient-to-r from-yellow-400/20 via-rose-500/20 to-yellow-400/20 border border-yellow-300/60 text-5xl sm:text-6xl font-black text-white tracking-widest drop-shadow">
+        陳大文
+      </div>
+      <p id="winnerSubText" class="text-sm sm:text-base text-slate-300 mb-6">
+        剩餘 24 位參加者未抽中
+      </p>
+      <button id="dismissWinnerBtn" type="button" class="btn-draw w-full py-3.5 rounded-2xl text-lg sm:text-xl font-black tracking-wider cursor-pointer">
+        繼續下一輪 (Space / Esc)
+      </button>
+    </div>
+  </div>
+
+  <!-- 重置確認彈窗 (取代原生 confirm) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="luxury-panel w-full max-w-sm rounded-3xl p-6 text-center animate-pop">
+      <div class="text-4xl mb-3">🔄</div>
+      <h3 class="text-xl font-bold text-yellow-300 mb-2">確定要重置抽獎？</h3>
+      <p class="text-sm text-slate-300 mb-5">重置之後會清空所有中獎紀錄，25 個人會重新變返可以抽中。</p>
+      <div class="flex items-center justify-center gap-3">
+        <button id="cancelResetBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-medium transition cursor-pointer">
+          取消
+        </button>
+        <button id="confirmResetBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-bold transition cursor-pointer">
+          確定重置
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. 預設名單與核心狀態
+     *************************************************************************/
+    const DEFAULT_NAMES = [
+      '陳大文', '李小明', '王美玲', '張志豪', '林淑芬',
+      '黃家傑', '吳雅婷', '周國強', '鄭佩珊', '劉俊傑',
+      '蔡佳蓉', '許志偉', '楊詠儀', '謝明哲', '梁嘉欣',
+      '羅建華', '郭思敏', '何文俊', '馬曉彤', '朱家樂',
+      '胡心怡', '曾國泰', '鄧穎詩', '蘇志明', '譚婉兒'
+    ];
+
+    let names = [...DEFAULT_NAMES];
+    let drawnIndices = new Set(); // 已中獎格子索引 (0~24)
+    let winnersHistory = [];      // 中獎紀錄陣列
+    let isSpinning = false;
+    let isMuted = false;
+    let activeIndex = -1;
+
+    // DOM 參照
+    const gridContainer = document.getElementById('gridContainer');
+    const remainingCountEl = document.getElementById('remainingCount');
+    const spinBtn = document.getElementById('spinBtn');
+    const spinBtnText = document.getElementById('spinBtnText');
+    const winnersList = document.getElementById('winnersList');
+    const winnersBadge = document.getElementById('winnersBadge');
+    const emptyWinnersHint = document.getElementById('emptyWinnersHint');
+
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const soundIcon = document.getElementById('soundIcon');
+    const soundLabel = document.getElementById('soundLabel');
+
+    const editModal = document.getElementById('editModal');
+    const openEditBtn = document.getElementById('openEditBtn');
+    const closeEditBtn = document.getElementById('closeEditBtn');
+    const namesTextarea = document.getElementById('namesTextarea');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const defaultNamesBtn = document.getElementById('defaultNamesBtn');
+    const saveNamesBtn = document.getElementById('saveNamesBtn');
+
+    const winnerOverlay = document.getElementById('winnerOverlay');
+    const winnerCard = document.getElementById('winnerCard');
+    const winnerRoundTag = document.getElementById('winnerRoundTag');
+    const winnerNameText = document.getElementById('winnerNameText');
+    const winnerSubText = document.getElementById('winnerSubText');
+    const dismissWinnerBtn = document.getElementById('dismissWinnerBtn');
+
+    const resetModal = document.getElementById('resetModal');
+    const openResetBtn = document.getElementById('openResetBtn');
+    const cancelResetBtn = document.getElementById('cancelResetBtn');
+    const confirmResetBtn = document.getElementById('confirmResetBtn');
+
+    /*************************************************************************
+     * 2. Web Audio API 即時合成音效 (免外部音檔)
+     *************************************************************************/
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (isMuted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
     }
 
-    .history-wrap {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    // 走馬燈緊張背景節拍與嘀嗒聲
+    const TICK_NOTES = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+    function playTick(step, progress) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 高音清脆嘀嗒
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const freq = TICK_NOTES[step % TICK_NOTES.length];
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.04);
+
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+
+      // 低音緊張鼓點節奏
+      if (step % 2 === 0) {
+        const bass = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bass.type = 'sine';
+        bass.frequency.setValueAtTime(step % 4 === 0 ? 130.81 : 174.61, now);
+        bGain.gain.setValueAtTime(0.13 * (1 - progress * 0.3), now);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        bass.connect(bGain);
+        bGain.connect(ctx.destination);
+        bass.start(now);
+        bass.stop(now + 0.17);
+      }
     }
 
-    .history-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      color: var(--muted);
+    // 勝利號角和弦 (Fanfare)
+    function playFanfare() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.25 },
+        { f: 659.25, t: 0.11, d: 0.25 },
+        { f: 783.99, t: 0.22, d: 0.25 },
+        { f: 1046.50, t: 0.35, d: 1.30 },
+        { f: 659.25, t: 0.35, d: 1.20 },
+        { f: 783.99, t: 0.35, d: 1.20 }
+      ];
+      notes.forEach(n => {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2400, now + n.t);
+
+        gain.gain.setValueAtTime(0.001, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.085, now + n.t + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.05);
+      });
     }
 
-    .history-list {
-      flex: 1;
-      overflow-y: auto;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-content: flex-start;
-      padding: 8px;
-      border-radius: 12px;
+    // 合成群眾歡呼與掌聲 (Filtered Noise Burst)
+    function playCheer() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const duration = 2.6;
+      const len = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        data[i] = (b0 + b1 + b2 + w * 0.24) * 0.72;
+      }
+
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(980, now);
+      filter.frequency.linearRampToValueAtTime(1480, now + 0.55);
+      filter.frequency.linearRampToValueAtTime(1120, now + 2.2);
+      filter.Q.value = 1.15;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.30, now + 0.20);
+      gain.gain.setValueAtTime(0.26, now + 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + duration);
+    }
+
+    /*************************************************************************
+     * 3. Canvas 煙花與彩帶特效
+     *************************************************************************/
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+    let fxLoopId = null;
+
+    function resizeCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const COLORS = ['#fde047', '#f59e0b', '#f43f5e', '#a855f7', '#38bdf8', '#4ade80', '#ffffff'];
+
+    function spawnFirework(x, y) {
+      const count = 52;
+      const baseColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const speed = 2.8 + Math.random() * 6.8;
+        particles.push({
+          type: 'spark',
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.012 + Math.random() * 0.014,
+          radius: 2.2 + Math.random() * 2.5,
+          color: Math.random() > 0.3 ? baseColor : COLORS[Math.floor(Math.random() * COLORS.length)],
+          g: 0.085
+        });
+      }
+    }
+
+    function spawnConfetti(count = 110) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          type: 'confetti',
+          x: window.innerWidth * (0.1 + Math.random() * 0.8),
+          y: -15 - Math.random() * 140,
+          vx: (Math.random() - 0.5) * 5.2,
+          vy: 2.6 + Math.random() * 4.4,
+          w: 7 + Math.random() * 6,
+          h: 4 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          rotV: (Math.random() - 0.5) * 0.22,
+          alpha: 1,
+          decay: 0.004 + Math.random() * 0.004,
+          color: COLORS[Math.floor(Math.random() * COLORS.length)],
+          g: 0.04
+        });
+      }
+    }
+
+    function triggerCelebrationFX() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      spawnFirework(w * 0.25, h * 0.28);
+      spawnFirework(w * 0.75, h * 0.28);
+      spawnConfetti(120);
+
+      setTimeout(() => {
+        spawnFirework(w * 0.5, h * 0.22);
+        spawnFirework(w * 0.18, h * 0.48);
+      }, 360);
+
+      setTimeout(() => {
+        spawnFirework(w * 0.82, h * 0.45);
+        spawnConfetti(80);
+      }, 760);
+
+      if (!fxLoopId) runFxLoop();
+    }
+
+    function runFxLoop() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.g;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0 || p.y > fxCanvas.height + 30) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.max(0, p.alpha);
+        fxCtx.fillStyle = p.color;
+        if (p.type === 'spark') {
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          fxCtx.fill();
+        } else {
+          p.rot += p.rotV;
+          fxCtx.translate(p.x, p.y);
+          fxCtx.rotate(p.rot);
+          fxCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        fxCtx.restore();
+      }
+      if (particles.length > 0) {
+        fxLoopId = requestAnimationFrame(runFxLoop);
+      } else {
+        fxLoopId = null;
+      }
+    }
+
+    /*************************************************************************
+     * 4. 畫面渲染
+     *************************************************************************/
+    function renderGrid() {
+      gridContainer.innerHTML = '';
+      for (let i = 0; i < 25; i++) {
+        const isDrawn = drawnIndices.has(i);
+        const isActive = (i === activeIndex);
+
+        const cell = document.createElement('div');
+        cell.id = `cell-${i}`;
+        cell.className = [
+          'draw-cell rounded-xl lg:rounded-2xl w-full h-full flex flex-col items-center justify-center p-1 text-center',
+          isDrawn ? 'drawn' : '',
+          isActive ? 'active' : ''
+        ].join(' ');
+
+        // 編號
+        const num = document.createElement('span');
+        num.className = 'cell-no absolute top-1 left-2 text-[10px] lg:text-xs font-bold text-yellow-300/55';
+        num.textContent = String(i + 1).padStart(2, '0');
+        cell.appendChild(num);
+
+        // 姓名（大字清晰適合投影機與 LED 牆）
+        const nameEl = document.createElement('div');
+        nameEl.className = 'font-black text-base sm:text-lg lg:text-xl xl:text-2xl leading-tight tracking-wide break-all px-1';
+        nameEl.textContent = names[i];
+        cell.appendChild(nameEl);
+
+        // 已中獎徽章
+        if (isDrawn) {
+          const badge = document.createElement('span');
+          badge.className = 'mt-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] lg:text-xs font-bold';
+          badge.textContent = '✓ 已抽中';
+          cell.appendChild(badge);
+        }
+
+        gridContainer.appendChild(cell);
+      }
+      updateUIState();
+    }
+
+    function updateUIState() {
+      const remain = 25 - drawnIndices.size;
+      remainingCountEl.textContent = remain;
+      winnersBadge.textContent = `${winnersHistory.length} 位`;
+
+      if (remain === 0) {
+        spinBtn.disabled = true;
+        spinBtnText.textContent = '已全部抽完';
+      } else if (isSpinning) {
+        spinBtn.disabled = true;
+        spinBtnText.textContent = '抽獎中...';
+      } else {
+        spinBtn.disabled = false;
+        spinBtnText.textContent = '開始抽獎';
+      }
+    }
+
+    function renderWinners() {
+      if (winnersHistory.length === 0) {
+        winnersList.innerHTML = '';
+        winnersList.appendChild(emptyWinnersHint);
+        return;
+      }
+      winnersList.innerHTML = '';
+      winnersHistory.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-yellow-400/20';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 lg:w-7 lg:h-7 shrink-0 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-slate-950 font-black text-xs flex items-center justify-center">
+              ${item.round}
+            </span>
+            <div class="truncate">
+              <div class="font-bold text-sm lg:text-base text-white truncate">${item.name}</div>
+              <div class="text-[10px] lg:text-[11px] text-slate-400">格位 #${String(item.index + 1).padStart(2, '0')}</div>
+            </div>
+          </div>
+          <span class="text-[11px] text-yellow-300/80 font-mono shrink-0">${item.time}</span>
+        `;
+        winnersList.appendChild(row);
+      });
+      winnersList.scrollTop = winnersList.scrollHeight;
+    }
+
+    /*************************************************************************
+     * 5. 走馬燈抽獎動畫 (先快後慢)
+     *************************************************************************/
+    function startDraw() {
+      if (isSpinning) return;
+
+      const available = [];
+      for (let i = 0; i < 25; i++) {
+        if (!drawnIndices.has(i)) available.push(i);
+      }
+      if (available.length === 0) return;
+
+      getAudioCtx();
+      isSpinning = true;
+      updateUIState();
+
+      const targetIndex = available[Math.floor(Math.random() * available.length)];
+      const totalSteps = available.length === 1 ? 18 : 30 + Math.floor(Math.random() * 12);
+
+      // 建立走馬燈跳動序列
+      const seq = [];
+      if (available.length === 1) {
+        for (let s = 0; s < totalSteps - 1; s++) seq.push(s % 25);
+        seq.push(targetIndex);
+      } else {
+        let last = -1;
+        for (let s = 0; s < totalSteps - 1; s++) {
+          let next;
+          do {
+            next = available[Math.floor(Math.random() * available.length)];
+          } while (next === last && available.length > 1);
+          seq.push(next);
+          last = next;
+        }
+        seq.push(targetIndex);
+      }
+
+      let step = 0;
+      function hop() {
+        const progress = step / (totalSteps - 1);
+        const idx = seq[step];
+
+        if (activeIndex !== -1) {
+          const prev = document.getElementById(`cell-${activeIndex}`);
+          if (prev) prev.classList.remove('active');
+        }
+        activeIndex = idx;
+        const curr = document.getElementById(`cell-${activeIndex}`);
+        if (curr) curr.classList.add('active');
+
+        playTick(step, progress);
+        step++;
+
+        if (step < totalSteps) {
+          const eased = Math.pow(progress, 2.3);
+          const delay = 52 + eased * 410;
+          setTimeout(hop, delay);
+        } else {
+          finishDraw(targetIndex);
+        }
+      }
+
+      hop();
+    }
+
+    function finishDraw(winnerIndex) {
+      const cell = document.getElementById(`cell-${winnerIndex}`);
+      if (cell) cell.classList.add('winner-flash');
+
+      drawnIndices.add(winnerIndex);
+      const round = winnersHistory.length + 1;
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+      winnersHistory.push({ round, index: winnerIndex, name: names[winnerIndex], time });
+
+      // 勝利號角 + 歡呼聲 + 煙花彩帶
+      playFanfare();
+      playCheer();
+      triggerCelebrationFX();
+
+      setTimeout(() => {
+        if (cell) cell.classList.remove('winner-flash', 'active');
+        activeIndex = -1;
+        isSpinning = false;
+        renderGrid();
+        renderWinners();
+
+        const remain = 25 - drawnIndices.size;
+        winnerRoundTag.textContent = `第 ${round} 位得獎者`;
+        winnerNameText.textContent = names[winnerIndex];
+        winnerSubText.textContent = remain > 0
+          ? `剩餘 ${remain} 位參加者未抽中`
+          : '🎊 25 位參加者已經全部抽完啦！';
+        dismissWinnerBtn.textContent = remain > 0
+          ? '繼續下一輪 (Space / Esc)'
+          : '太棒了！關閉視窗';
+
+        winnerOverlay.classList.remove('hidden');
+        winnerOverlay.classList.add('flex');
+      }, 620);
+    }
+
+    /*************************************************************************
+     * 6. 輔助功能：靜音切換、全螢幕切換、彈窗關閉
+     *************************************************************************/
+    function toggleSound() {
+      isMuted = !isMuted;
+      soundIcon.textContent = isMuted ? '🔇' : '🔊';
+      soundLabel.textContent = isMuted ? '已靜音' : '音效開';
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function closeAllModals() {
+      [winnerOverlay, editModal, resetModal].forEach(m => {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+    }
+
+    /*************************************************************************
+     * 7. 事件與鍵盤快捷鍵綁定
+     *************************************************************************/
+    spinBtn.addEventListener('click', startDraw);
+    soundToggleBtn.addEventListener('click', toggleSound);
+
+    dismissWinnerBtn.addEventListener('click', closeAllModals);
+    winnerOverlay.addEventListener('click', (e) => {
+      if (e.target === winnerOverlay) closeAllModals();
+    });
+    winnerCard.addEventListener('click', (e) => e.stopPropagation());
+
+    // 編輯名單
+    openEditBtn.addEventListener('click', () => {
+      if (isSpinning) return;
+      namesTextarea.value = names.join('\n');
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+    });
+    closeEditBtn.addEventListener('click', () => {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeAllModals();
+    });
+
+    shuffleBtn.addEventListener('click', () => {
+      const list = namesTextarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+      while (list.length < 25) list.push(`參加者${list.length + 1}`);
+      const arr = list.slice(0, 25);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      namesTextarea.value = arr.join('\n');
+    });
+
+    defaultNamesBtn.addEventListener('click', () => {
+      namesTextarea.value = DEFAULT_NAMES.join('\n');
+    });
+
+    saveNamesBtn.addEventListener('click', () => {
+      const list = namesTextarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+      names = Array.from({ length: 25 }, (_, i) => list[i] || `參加者${i + 1}`);
+      renderGrid();
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+
+    // 重置抽獎
+    openResetBtn.addEventListener('click', () => {
+      if (isSpinning) return;
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    cancelResetBtn.addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    resetModal.addEventListener('click', (e) => {
+      if (e.target === resetModal) closeAllModals();
+    });
+    confirmResetBtn.addEventListener('click', () => {
+      drawnIndices.clear();
+      winnersHistory = [];
+      activeIndex = -1;
+      renderGrid();
+      renderWinners();
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+
+    // 鍵盤快捷鍵：Space / F / M / Esc
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      const isTyping = (tag === 'textarea' || tag === 'input');
+
+      if (e.key === 'Escape') {
+        closeAllModals();
+        return;
+      }
+
+      if (isTyping) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!winnerOverlay.classList.contains('hidden')) {
+          closeAllModals();
+        } else if (editModal.classList.contains('hidden') && resetModal.classList.contains('hidden')) {
+          startDraw();
+        }
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleSound();
+      }
+    });
+
+    // 初始化渲染
+    renderGrid();
+    renderWinners();
+  </script>
+</body>
+</html>
